@@ -1,0 +1,140 @@
+{
+  "config": {
+    "num_qubits": 8,
+    "ideal_shots": 2048,
+    "noisy_shots": 8192,
+    "readout_bias_1_to_0": 0.1,
+    "seed": 42
+  },
+  "audit_results": [
+    {
+      "source_name": "Ideal Quantum Simulator",
+      "length": 16384,
+      "count_0": 8116,
+      "count_1": 8268,
+      "pct_0": 49.5361328125,
+      "pct_1": 50.4638671875,
+      "entropy": 0.9999379133723971,
+      "chi2_stat": 1.41015625,
+      "chi2_p_value": 0.2350304565864249,
+      "runs_count": 8076,
+      "runs_expected": 8192.294921875,
+      "runs_z_stat": -1.8173200386216242,
+      "runs_p_value": 0.06916812340086131,
+      "alpha": 0.05,
+      "passed": true,
+      "verdict": "PASS"
+    },
+    {
+      "source_name": "Classical PRNG (random)",
+      "length": 16384,
+      "count_0": 8160,
+      "count_1": 8224,
+      "pct_0": 49.8046875,
+      "pct_1": 50.1953125,
+      "entropy": 0.9999889930823526,
+      "chi2_stat": 0.25,
+      "chi2_p_value": 0.6170750774519739,
+      "runs_count": 8250,
+      "runs_expected": 8192.875,
+      "runs_z_stat": 0.8926189883487271,
+      "runs_p_value": 0.3720612469789705,
+      "alpha": 0.05,
+      "passed": true,
+      "verdict": "PASS"
+    },
+    {
+      "source_name": "Raw Noisy QPU Simulation",
+      "length": 65536,
+      "count_0": 36116,
+      "count_1": 29420,
+      "pct_0": 55.108642578125,
+      "pct_1": 44.891357421875,
+      "entropy": 0.9924564859415286,
+      "chi2_stat": 684.1494140625,
+      "chi2_p_value": 8.36708975547974e-151,
+      "runs_count": 32337,
+      "runs_expected": 32426.92529296875,
+      "runs_z_stat": -0.7099582860898035,
+      "runs_p_value": 0.47773000421678335,
+      "alpha": 0.05,
+      "passed": false,
+      "verdict": "FAIL (Biased)"
+    },
+    {
+      "source_name": "Post-Processed QPU (Von Neumann)",
+      "length": 16156,
+      "count_0": 8107,
+      "count_1": 8049,
+      "pct_0": 50.17949987620698,
+      "pct_1": 49.82050012379302,
+      "entropy": 0.9999907031938753,
+      "chi2_stat": 0.20821985640009905,
+      "chi2_p_value": 0.6481662543933934,
+      "runs_count": 8024,
+      "runs_expected": 8078.8958900718,
+      "runs_z_stat": -0.8638173922682137,
+      "runs_p_value": 0.38768821203414394,
+      "alpha": 0.05,
+      "passed": true,
+      "verdict": "PASS"
+    }
+  ],
+  "alternating_trap_check": {
+    "source_name": "Alternating 0101... (Trap)",
+    "length": 16384,
+    "count_0": 8192,
+    "count_1": 8192,
+    "pct_0": 50.0,
+    "pct_1": 50.0,
+    "entropy": 1.0,
+    "chi2_stat": 0.0,
+    "chi2_p_value": 1.0,
+    "runs_count": 16384,
+    "runs_expected": 8193.0,
+    "runs_z_stat": 127.9882811903899,
+    "runs_p_value": 0.0,
+    "alpha": 0.05,
+    "passed": false,
+    "verdict": "FAIL (Non-Independent)"
+  },
+  "extraction_stats": {
+    "raw_bits": 65536.0,
+    "extracted_bits": 16156.0,
+    "empirical_retention_pct": 24.652099609375,
+    "theoretical_retention_pct": 24.739017710089684,
+    "pair_yield_pct": 49.30419921875,
+    "recommended_raw_multiplier": 4.042197680274731
+  },
+  "byte_uniformity": {
+    "ideal_chi2_p_value": 0.9232053413579782,
+    "ideal_passed": true,
+    "noisy_chi2_p_value": 2.879628543919621e-91,
+    "noisy_passed": false
+  },
+  "utility_demo": {
+    "hex_token_128bit": "b6f7687375c69dbba8448004e61cfcc2",
+    "hex_key_256bit": "3c448930a159ab7d37dfb1750e575117356ac1dfd9d2a69939baa75f317ca3db",
+    "bounded_ints_1_to_100": [
+      21,
+      90,
+      36,
+      75,
+      19,
+      38,
+      14,
+      33,
+      58,
+      68
+    ],
+    "die_rolls_600": {
+      "1": 95,
+      "2": 96,
+      "3": 110,
+      "4": 89,
+      "5": 97,
+      "6": 113
+    },
+    "total_rejections": 206
+  }
+}

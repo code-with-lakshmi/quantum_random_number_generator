@@ -1,24 +1,49 @@
-# Project 11: True Quantum Random Number Generator (QRNG) & Statistical Tester
+# Project 11: Quantum Randomness Lab (QRNG & Statistical Tester)
 
-An end-to-end **Quantum Random Number Generator (QRNG)**, statistical randomness auditor, hardware noise/debiasing simulator, and cryptographic utility API built with **Qiskit SDK v2.x**, **qiskit-aer**, **NumPy**, **SciPy**, and **Matplotlib**.
+An end-to-end **Quantum Random Number Generator (QRNG)**, statistical randomness auditor, hardware noise/debiasing simulator, cryptographic demonstration utility, and interactive **Streamlit** research dashboard built with **Qiskit SDK 2.x**, **Qiskit Aer**, **NumPy**, **SciPy**, **Plotly**, and **Matplotlib**.
+
+## Architecture
+
+- **Quantum Circuit & Execution Layer** (`qrng_circuit.py`): 1-qubit and scalable n-qubit parallel `H⊗n` Hadamard circuits, chronological sampling via Qiskit v2 `StatevectorSampler` (`get_bitstrings()`) and `AerSimulator` (`memory=True` / `get_memory()`), asymmetric `ReadoutError` + optional `T₁/T₂` thermal relaxation noise models, and JSON shot-log persistence.
+- **Statistical Validation Layer** (`stats_validator.py`): Classical PRNG baseline (`random.random()`), binary Shannon entropy, Pearson Chi-Square uniformity test, Wald–Wolfowitz Runs independence test, and multi-bit bin uniformity test.
+- **Post-Processing & Utility Layer** (`post_processor.py`): Non-overlapping Von Neumann extractor (`01 → 0`, `10 → 1`, discard `00`/`11`), retention/overhead diagnostics, and `QRNGUtility` for strictly uniform bounded integers (rejection sampling) and hex tokens.
+- **CLI Pipeline** (`main.py`): Automated 7-stage batch runner that prints benchmark tables and saves Matplotlib dashboards + JSON logs in `outputs/`.
+- **Interactive Dashboard** (`app.py`, `pages/`, `components/`): Dark navy / electric cyan / quantum purple Streamlit app with Plotly visualizations, persistent `st.session_state`, and 5 focused pages.
 
 ## Project Structure
 
 ```text
 Random_Number/
-├── qrng_circuit.py       # 1-qubit & n-qubit Hadamard circuits, ideal & noisy sampling, JSON shot logs
-├── stats_validator.py    # Classical PRNG baseline, Shannon Entropy, Chi-Square, Wald-Wolfowitz Runs, byte uniformity
-├── post_processor.py     # Von Neumann extractor & QRNGUtility API (rejection sampling, hex keys)
-├── main.py               # Runs all 7 pipeline stages, prints benchmark table, exports plots & JSON report
+├── app.py                        # Streamlit entry point (sidebar navigation & session summary)
+├── qrng_circuit.py               # 1-qubit & n-qubit Hadamard circuits, ideal & noisy sampling
+├── stats_validator.py            # PRNG baseline, entropy, Chi-Square, Runs, byte uniformity
+├── post_processor.py             # Von Neumann extractor & QRNGUtility (rejection sampling)
+├── main.py                       # Original 7-stage CLI pipeline
+├── pages/
+│   ├── 01_Overview.py
+│   ├── 02_Quantum_Generator.py
+│   ├── 03_Statistical_Analysis.py
+│   ├── 04_Noise_Simulation.py
+│   └── 05_Von_Neumann_Extractor.py
+├── components/
+│   ├── __init__.py
+│   ├── styles.py                 # Dark scientific theme CSS, SVG logo, cards, badges
+│   ├── session.py                # Session state management & safe statistical edge-case wrapper
+│   └── charts.py                 # Interactive Plotly chart builders
 ├── tests/
-│   └── test_qrng.py      # Pytest unit test suite
-├── outputs/              # Generated dashboards, byte histograms, shot logs, and audit_summary.json
+│   ├── test_qrng.py              # Core module unit tests (8 tests)
+│   └── test_dashboard.py         # Edge-case, chart, and Streamlit AppTest suite
+├── outputs/                      # CLI plots, shot logs, and audit_summary.json
+├── .streamlit/config.toml        # Matching dark theme defaults
 ├── requirements.txt
+├── pyproject.toml
 ├── .gitignore
 └── README.md
 ```
 
-## Setup & Installation
+## Installation & Virtual Environment Setup
+
+Requires **Python 3.10+** (tested with Python 3.11).
 
 ```bash
 python3.11 -m venv .venv
@@ -26,41 +51,58 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## Usage
+No IBM Quantum credentials are required for local execution.
 
-Run the full 7-stage QRNG & statistical audit pipeline:
+## Running the Applications
 
+### Interactive Streamlit Dashboard
+```bash
+streamlit run app.py
+```
+
+Or using the virtual environment directly:
+```bash
+.venv/bin/streamlit run app.py
+```
+
+Dashboard pages:
+1. **Overview** — Landing metrics, 0/1 balance, entropy gauge, test summary, recent events
+2. **Quantum Generator** — Configure qubits/shots/seed, view circuit diagram & chronological shots, download JSON
+3. **Statistical Analysis** — Adjustable `α`, Shannon Entropy, Chi-Square, Runs Test, Byte Uniformity, alternating `0101...` trap demo
+4. **Noise Simulation** — Asymmetric readout error (`P(0|1)`, `P(1|0)`) + optional `T₁/T₂` thermal relaxation channel
+5. **Von Neumann Extraction** — Extraction rules, pair counts, retention rate, before/after audit
+
+### Existing CLI Pipeline
 ```bash
 .venv/bin/python main.py
 ```
 
 Optional CLI flags:
-
 ```bash
 .venv/bin/python main.py --qubits 8 --ideal-shots 2048 --noisy-shots 8192 --readout-bias 0.10 --seed 42
 ```
 
-Run unit tests:
+## Running Tests
 
 ```bash
 .venv/bin/pytest -v
 ```
 
-## Pipeline Stages
+## Statistical Methodology & Important Caveats
 
-1. **Classical PRNG Baseline** — Matched-length bitstream generated with Python's `random.random()`.
-2. **1-Qubit Coin-Flip Circuit** — `H(0)` followed by Z-basis measurement.
-3. **Scaled n-Qubit Register** — Parallel `H⊗n` register (default 8 qubits = 1 random byte per shot).
-4. **Ideal Quantum Sampling** — Qiskit v2 `StatevectorSampler` extracting chronological per-shot memory via `get_bitstrings()` (never `get_counts()`).
-5. **Statistical Randomness Audit** — Shannon Entropy (`~1.0`), Pearson Chi-Square uniformity (`p > 0.05`), and Wald–Wolfowitz Runs independence (`p > 0.05`), including an alternating `0101...` trap check.
-6. **Noisy QPU Simulation & Von Neumann Debiasing** — `AerSimulator` with asymmetric `1 → 0` readout error (`10%` default) demonstrating statistical failure, followed by non-overlapping pair extraction (`01 → 0`, `10 → 1`, discard `00`/`11`) to restore 50/50 uniformity.
-7. **Unbiased Utility API** — `QRNGUtility` providing cryptographic hex keys/tokens and strictly uniform bounded integers `[a, b]` via **rejection sampling** (avoiding modulo bias).
+- **Shannon Entropy (`H`)**: Binary information density in bits/bit (ideal `1.0000`).
+- **Pearson Chi-Square (`χ²`)**: Global 0/1 frequency uniformity against a 50/50 null hypothesis (`p > α` passes).
+- **Wald–Wolfowitz Runs Test**: Sequential independence via maximal streaks of identical bits; catches deterministic alternating sequences like `010101...` that fool frequency tests.
+- **Multi-Bit Bin Uniformity**: Chi-Square uniformity across all `2ⁿ` outcome bins (flags `INCONCLUSIVE` when expected count per bin `< 5`).
+- **Rejection Sampling**: Draws `⌈log₂(span)⌉` bits per candidate and rejects values `≥ span` to eliminate modulo bias.
 
-## Generated Outputs
+### Limitations
+- **Simulator vs. Real QPU:** Local Qiskit simulators (`StatevectorSampler`, `AerSimulator`) compute exact probabilities and sample shots using a classical PRNG—they do **not** generate physical quantum entropy.
+- **Statistical PASS ≠ Security:** Passing these tests only indicates consistency with tested hypotheses on a finite sample; it does not prove unpredictability or cryptographic security.
+- **Von Neumann Assumptions:** Removes fixed stationary bias under i.i.d. assumptions only; does not guarantee exact 50/50 counts in finite samples and cannot fix arbitrary correlated or time-varying noise.
+- **Demo Tokens:** Hex tokens produced from simulated entropy pools are demonstration outputs, not production cryptographic secrets.
+- **Readout vs. Thermal Noise:** `ReadoutError` models measurement misclassification, distinct from physical `T₁/T₂` thermal relaxation during gates.
 
-After running `main.py`, the `outputs/` folder contains:
-- `qrng_statistical_audit.png` — 4-panel dashboard (0/1 balance, Shannon entropy, log-scale p-values, rejection-sampled die rolls)
-- `qrng_byte_distribution.png` — 8-qubit byte value histograms (0–255) comparing ideal vs. noisy QPU
-- `audit_summary.json` — Full quantitative benchmark summary and sample utility outputs
-- `ideal_shot_log.json` & `noisy_shot_log.json` — Chronological per-shot bitstring logs
-# quantum_random_number_generator
+## Future IBM Quantum Hardware Integration
+
+To test true physical quantum entropy on real hardware, add `qiskit-ibm-runtime`, submit `build_n_qubit_qrng(8)` using `SamplerV2` on an IBM Quantum backend, save chronological per-shot bitstrings via `save_shot_log(...)`, and load them back with `load_shot_log(...)` to benchmark real QPU readout bias against local simulation.
