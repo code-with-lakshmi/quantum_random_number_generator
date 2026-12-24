@@ -120,34 +120,48 @@ def make_observed_vs_expected_chart(count_0: int, count_1: int, title: str = "Ob
     return _apply_axes(fig)
 
 
-def make_entropy_gauge(entropy: float, title: str = "Shannon Entropy (bits/bit)") -> go.Figure:
-    """Circular Plotly indicator gauge for binary Shannon entropy [0, 1]."""
+def make_entropy_gauge(
+    entropy: float,
+    title: str = "Shannon Entropy (bits/bit)",
+    assessment: str | None = None,
+) -> go.Figure:
+    """Circular Plotly indicator gauge for binary Shannon entropy [0, 1].
+
+    Displays only the measured entropy value, theoretical max (1.0 bit/bit),
+    and an optional qualitative assessment (no red negative delta indicator).
+    """
     val = float(max(0.0, min(1.0, entropy)))
     if val >= 0.999:
         bar_color = COLORS["success"]
-    elif val >= 0.990:
+    elif val >= 0.995:
         bar_color = COLORS["cyan"]
     elif val >= 0.950:
         bar_color = COLORS["warning"]
     else:
         bar_color = COLORS["danger"]
 
+    subtitle_text = f"Max theoretical: 1.00000 bit/bit"
+    if assessment:
+        subtitle_text = f"{assessment} • Max theoretical: 1.00000 bit/bit"
+
     fig = go.Figure(
         go.Indicator(
-            mode="gauge+number+delta",
+            mode="gauge+number",
             value=val,
             number={"valueformat": ".5f", "font": {"color": "#f8fafc", "size": 34}},
-            delta={"reference": 1.0, "valueformat": ".5f", "decreasing": {"color": "#f87171"}},
-            title={"text": title, "font": {"color": "#cbd5e1", "size": 14}},
+            title={
+                "text": f"{title}<br><span style='font-size:11px;color:#94a3b8'>{subtitle_text}</span>",
+                "font": {"color": "#e2e8f0", "size": 14},
+            },
             gauge={
                 "axis": {"range": [0, 1], "tickcolor": "#94a3b8", "tickfont": {"color": "#94a3b8"}},
                 "bar": {"color": bar_color, "thickness": 0.34},
                 "bgcolor": "rgba(15, 25, 48, 0.8)",
                 "bordercolor": "rgba(0, 212, 255, 0.25)",
                 "steps": [
-                    {"range": [0.0, 0.90], "color": "rgba(239, 68, 68, 0.14)"},
-                    {"range": [0.90, 0.99], "color": "rgba(245, 158, 11, 0.16)"},
-                    {"range": [0.99, 1.00], "color": "rgba(16, 185, 129, 0.18)"},
+                    {"range": [0.0, 0.95], "color": "rgba(239, 68, 68, 0.14)"},
+                    {"range": [0.95, 0.995], "color": "rgba(245, 158, 11, 0.16)"},
+                    {"range": [0.995, 1.00], "color": "rgba(16, 185, 129, 0.18)"},
                 ],
                 "threshold": {"line": {"color": "#f8fafc", "width": 2}, "thickness": 0.8, "value": 1.0},
             },
@@ -156,8 +170,8 @@ def make_entropy_gauge(entropy: float, title: str = "Shannon Entropy (bits/bit)"
     fig.update_layout(
         paper_bgcolor="rgba(12, 20, 40, 0.0)",
         font=dict(color="#e2e8f0"),
-        margin=dict(l=28, r=28, t=54, b=24),
-        height=310,
+        margin=dict(l=28, r=28, t=70, b=24),
+        height=320,
     )
     return fig
 
@@ -168,6 +182,7 @@ def make_byte_histogram(
     title: str = "Multi-Bit Output Distribution",
     color: str = COLORS["cyan"],
     normalize_pct: bool = False,
+    y_max: float | None = None,
 ) -> go.Figure:
     """Histogram of 2^n multi-bit outcome bins with uniform reference line."""
     arr = np.asarray(counts, dtype=float)
@@ -208,12 +223,13 @@ def make_byte_histogram(
             hoverinfo="skip",
         )
     )
+    top_y = y_max if y_max is not None else (float(y.max()) * 1.18 if total > 0 else 1.0)
     fig.update_layout(
         **_BASE_LAYOUT,
         title=dict(text=title, font=dict(size=14, color="#f1f5f9"), y=0.95),
         xaxis_title=f"Outcome Integer (0 – {num_bins - 1}, {num_qubits}-bit)",
         yaxis_title=y_title,
-        yaxis_range=[0, float(y.max()) * 1.18 if total > 0 else 1.0],
+        yaxis_range=[0, top_y],
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1),
         height=350,
         showlegend=True,
@@ -247,7 +263,9 @@ def make_pvalue_chart(
                 marker_color=colors,
                 text=text_labels,
                 textposition="outside",
-                width=0.5,
+                cliponaxis=False,
+                width=0.48,
+                name="Observed p-value",
             )
         )
     fig.add_hline(
@@ -259,14 +277,60 @@ def make_pvalue_chart(
         annotation_position="top right",
         annotation_font_color=COLORS["warning"],
     )
+    p_layout = {**_BASE_LAYOUT, "margin": dict(l=52, r=28, t=86, b=54)}
     fig.update_layout(
-        **_BASE_LAYOUT,
-        title=dict(text=title, font=dict(size=14, color="#f1f5f9")),
+        **p_layout,
+        title=dict(text=title, font=dict(size=14, color="#f1f5f9"), y=0.95),
         yaxis_type="log",
         yaxis_title="p-value (log scale)",
-        yaxis_range=[-12.5, 0.5],
+        yaxis_range=[-12.8, 1.8],
         showlegend=False,
-        height=340,
+        height=370,
+    )
+    return _apply_axes(fig)
+
+
+def make_comparison_balance_chart(
+    left_label: str,
+    left_pct: tuple[float, float],
+    right_label: str,
+    right_pct: tuple[float, float],
+    title: str = "0 / 1 Balance Comparison",
+    right_color: str = COLORS["danger"],
+) -> go.Figure:
+    """Grouped bar chart comparing two sources' 0/1 percentages."""
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            name=left_label,
+            x=["Bit 0", "Bit 1"],
+            y=[left_pct[0], left_pct[1]],
+            marker_color=COLORS["cyan"],
+            text=[f"{left_pct[0]:.2f}%", f"{left_pct[1]:.2f}%"],
+            textposition="outside",
+            cliponaxis=False,
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            name=right_label,
+            x=["Bit 0", "Bit 1"],
+            y=[right_pct[0], right_pct[1]],
+            marker_color=right_color,
+            text=[f"{right_pct[0]:.2f}%", f"{right_pct[1]:.2f}%"],
+            textposition="outside",
+            cliponaxis=False,
+        )
+    )
+    fig.add_hline(y=50.0, line_dash="dash", line_color="#f8fafc", line_width=1.2)
+    fig.update_layout(
+        **_BASE_LAYOUT,
+        title=dict(text=title, font=dict(size=14, color="#f1f5f9"), y=0.95),
+        barmode="group",
+        yaxis_title="Percentage (%)",
+        yaxis_range=[0, max(*left_pct, *right_pct, 58.0) + 14],
+        legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1),
+        height=355,
     )
     return _apply_axes(fig)
 
@@ -275,39 +339,15 @@ def make_ideal_vs_noisy_comparison_chart(
     ideal_pct: tuple[float, float],
     noisy_pct: tuple[float, float],
 ) -> go.Figure:
-    """Grouped bar chart comparing ideal vs. noisy 0/1 balance."""
-    fig = go.Figure()
-    fig.add_trace(
-        go.Bar(
-            name="Ideal Simulator",
-            x=["Bit 0", "Bit 1"],
-            y=[ideal_pct[0], ideal_pct[1]],
-            marker_color=COLORS["cyan"],
-            text=[f"{ideal_pct[0]:.2f}%", f"{ideal_pct[1]:.2f}%"],
-            textposition="outside",
-        )
+    """Grouped bar chart comparing ideal vs. noisy simulator 0/1 balance."""
+    return make_comparison_balance_chart(
+        "Ideal Simulator",
+        ideal_pct,
+        "Raw Noisy Simulator",
+        noisy_pct,
+        title="Ideal vs. Noisy Simulator 0/1 Bit Balance",
+        right_color=COLORS["danger"],
     )
-    fig.add_trace(
-        go.Bar(
-            name="Noisy Simulator",
-            x=["Bit 0", "Bit 1"],
-            y=[noisy_pct[0], noisy_pct[1]],
-            marker_color=COLORS["danger"],
-            text=[f"{noisy_pct[0]:.2f}%", f"{noisy_pct[1]:.2f}%"],
-            textposition="outside",
-        )
-    )
-    fig.add_hline(y=50.0, line_dash="dash", line_color="#f8fafc", line_width=1.2)
-    fig.update_layout(
-        **_BASE_LAYOUT,
-        title=dict(text="Ideal vs. Noisy 0/1 Bit Balance", font=dict(size=14, color="#f1f5f9")),
-        barmode="group",
-        yaxis_title="Percentage (%)",
-        yaxis_range=[0, max(*ideal_pct, *noisy_pct, 58.0) + 10],
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-        height=340,
-    )
-    return _apply_axes(fig)
 
 
 def make_dice_histogram(rolls: list[int], sides: int = 6) -> go.Figure:
@@ -414,6 +454,7 @@ def make_benchmark_pvalue_chart(audits: list[Any], alpha: float = 0.05) -> go.Fi
             marker_color=COLORS["cyan"],
             text=[f"{p:.1e}" if p < 1e-4 else f"{p:.3f}" for p in chi_raw],
             textposition="outside",
+            cliponaxis=False,
         )
     )
     fig.add_trace(
@@ -424,6 +465,7 @@ def make_benchmark_pvalue_chart(audits: list[Any], alpha: float = 0.05) -> go.Fi
             marker_color=COLORS["purple"],
             text=[f"{p:.1e}" if p < 1e-4 else f"{p:.3f}" for p in runs_raw],
             textposition="outside",
+            cliponaxis=False,
         )
     )
     fig.add_hline(
@@ -435,15 +477,16 @@ def make_benchmark_pvalue_chart(audits: list[Any], alpha: float = 0.05) -> go.Fi
         annotation_position="top right",
         annotation_font_color=COLORS["danger"],
     )
+    bp_layout = {**_BASE_LAYOUT, "margin": dict(l=52, r=28, t=92, b=54)}
     fig.update_layout(
-        **_BASE_LAYOUT,
-        title=dict(text="Statistical p-value Comparison (Log Scale)", font=dict(size=14, color="#f1f5f9")),
+        **bp_layout,
+        title=dict(text="Statistical p-value Comparison (Log Scale)", font=dict(size=14, color="#f1f5f9"), y=0.95),
         barmode="group",
         yaxis_type="log",
         yaxis_title="p-value (log scale)",
-        yaxis_range=[-12.5, 0.8],
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-        height=370,
+        yaxis_range=[-12.8, 1.8],
+        legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1),
+        height=390,
     )
     return _apply_axes(fig)
 
@@ -459,14 +502,16 @@ def make_extraction_efficiency_chart(ext_stats: dict[str, float]) -> go.Figure:
         cols=2,
         specs=[[{"type": "bar"}, {"type": "domain"}]],
         subplot_titles=("Retention Rate (%)", "Bit Disposition"),
+        horizontal_spacing=0.14,
     )
     fig.add_trace(
         go.Bar(
-            x=["Empirical", "Theoretical (p·(1-p))"],
+            x=["Empirical", "Theoretical<br>p(1 - p)"],
             y=[emp, theo],
             marker_color=[COLORS["cyan"], COLORS["purple"]],
             text=[f"{emp:.2f}%", f"{theo:.2f}%"],
             textposition="outside",
+            cliponaxis=False,
             showlegend=False,
         ),
         row=1,
@@ -474,21 +519,29 @@ def make_extraction_efficiency_chart(ext_stats: dict[str, float]) -> go.Figure:
     )
     fig.add_trace(
         go.Pie(
-            labels=["Extracted Bits", "Discarded / Overhead"],
+            labels=["Extracted Bits", "Discarded Bits"],
             values=[emp, discarded],
-            hole=0.58,
-            marker=dict(colors=[COLORS["success"], "rgba(148, 163, 184, 0.25)"]),
-            textinfo="label+percent",
+            hole=0.56,
+            marker=dict(
+                colors=[COLORS["success"], "rgba(148, 163, 184, 0.32)"],
+                line=dict(color="#060b19", width=2),
+            ),
+            textinfo="percent",
+            textposition="inside",
+            insidetextorientation="horizontal",
+            textfont=dict(color="#f8fafc", size=12),
+            showlegend=True,
         ),
         row=1,
         col=2,
     )
-    fig.update_yaxes(range=[0, 34], row=1, col=1)
+    fig.update_yaxes(range=[0, max(emp, theo, 25.0) + 12], row=1, col=1)
+    eff_layout = {**_BASE_LAYOUT, "margin": dict(l=48, r=48, t=78, b=62)}
     fig.update_layout(
-        **_BASE_LAYOUT,
-        title=dict(text="Von Neumann Extraction Efficiency", font=dict(size=14, color="#f1f5f9")),
-        height=320,
-        showlegend=False,
+        **eff_layout,
+        title=dict(text="Von Neumann Extraction Efficiency", font=dict(size=14, color="#f1f5f9"), y=0.96),
+        legend=dict(orientation="h", yanchor="top", y=-0.06, xanchor="center", x=0.76),
+        height=355,
     )
     return _apply_axes(fig)
 

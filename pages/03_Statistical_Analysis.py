@@ -1,4 +1,4 @@
-"""Page 3: Statistical Analysis — Formal randomness hypothesis testing."""
+"""Page 3: Statistical Analysis — Formal randomness hypothesis testing & comparisons."""
 
 from __future__ import annotations
 
@@ -6,6 +6,9 @@ import pandas as pd
 import streamlit as st
 
 from components.charts import (
+    make_benchmark_balance_chart,
+    make_benchmark_entropy_chart,
+    make_benchmark_pvalue_chart,
     make_bit_balance_chart,
     make_entropy_gauge,
     make_observed_vs_expected_chart,
@@ -16,6 +19,10 @@ from components.session import (
     get_available_sources,
     get_source_record,
     init_session_state,
+    pop_flash,
+    record_history_event,
+    run_prng_generation,
+    set_flash,
 )
 from components.styles import (
     format_p_value,
@@ -34,11 +41,10 @@ render_hero(
     eyebrow="Quantitative Randomness Verification",
 )
 
-st.warning(
-    "**Interpretation Guideline:** Passing these statistical tests does **NOT** prove true physical randomness "
-    "or cryptographic security—it only indicates that no statistically significant deviation was detected "
-    "by these specific tests on this finite sample."
-)
+flash = pop_flash(st.session_state)
+if flash:
+    level, msg = flash
+    getattr(st, level, st.success)(msg)
 
 available = get_available_sources(st.session_state)
 
@@ -51,7 +57,7 @@ with ctrl2:
         value=float(st.session_state["alpha"]),
         step=0.001,
         format="%.3f",
-        help="Null hypothesis (uniformity/independence) is rejected when p-value ≤ α.",
+        help="Applied consistently across Overview, Statistical Analysis, Noise Simulation, and Von Neumann Extraction.",
     )
     st.session_state["alpha"] = alpha
 
@@ -76,7 +82,7 @@ with ctrl1:
 if not available:
     render_empty_state(
         title="No Bitstreams Available to Audit",
-        message="Generate bits on the Overview, Quantum Generator, or Noise Simulation page first. You can still inspect the alternating sequence trap demonstration below.",
+        message="Generate bits on Overview, Quantum Generator, or Noise Simulation first. You can still inspect the alternating sequence demonstration below.",
     )
 else:
     record = get_source_record(st.session_state, selected_key)
@@ -101,7 +107,6 @@ else:
         )
         st.write("")
 
-        # Test cards (4 tests)
         t_cols = st.columns(4)
         for col, t in zip(t_cols, res["tests"]):
             variant = {"PASS": "success", "FAIL": "danger", "INCONCLUSIVE": "warning"}.get(t["status"], "default")
@@ -110,7 +115,7 @@ else:
                 if (t["statistic"] is None or (isinstance(t["statistic"], float) and pd.isna(t["statistic"])))
                 else f"{t['statistic']:.5f}" if t["name"] == "Shannon Entropy" else f"{t['statistic']:.3f}"
             )
-            p_text = f"p = {format_p_value(t['p_value'])}" if t["p_value"] is not None else "No p-value"
+            p_text = f"p = {format_p_value(t['p_value'])}" if t["p_value"] is not None else "Separate assessment"
             with col:
                 render_metric_card(
                     label=f"{t['name']} • {t['status']}",
@@ -121,7 +126,6 @@ else:
 
         st.write("")
 
-        # Charts row 1
         c1, c2 = st.columns(2)
         with c1:
             st.plotly_chart(
@@ -134,10 +138,16 @@ else:
                 width="stretch",
             )
 
-        # Charts row 2
         c3, c4 = st.columns([1.0, 1.35])
         with c3:
-            st.plotly_chart(make_entropy_gauge(res["entropy"]), width="stretch")
+            st.plotly_chart(
+                make_entropy_gauge(res["entropy"], assessment=res["entropy_assessment"]),
+                width="stretch",
+            )
+            st.caption(
+                f"Entropy assessment: **{res['entropy_assessment']}** (separate from hypothesis test PASS/FAIL). "
+                "Criterion: ≥0.999 Very High • 0.995–0.999 High • 0.950–0.995 Moderate • <0.950 Low • <20 bits Inconclusive."
+            )
         with c4:
             p_names = [t["name"] for t in res["tests"] if t["p_value"] is not None]
             p_vals = [t["p_value"] for t in res["tests"] if t["p_value"] is not None]
@@ -146,7 +156,6 @@ else:
                 width="stretch",
             )
 
-        # Detailed audit table
         st.subheader("Detailed Audit Table")
         table_rows = []
         for t in res["tests"]:
@@ -168,12 +177,129 @@ else:
 
 st.divider()
 
+# Classical vs Quantum Randomness Comparison (4 sources, equal sample size, fixed seed button)
+st.subheader("Classical vs Quantum Randomness Comparison")
+st.caption(
+    "Side-by-side comparison using equal sample sizes, identical statistical tests, and a reproducible seed for Python's `random` PRNG."
+)
+
+source_order = [
+    ("prng", "Classical PRNG"),
+    ("ideal", "Ideal Simulator"),
+    ("noisy", "Noisy Simulator"),
+    ("extracted", "Extracted Output"),
+]
+stored_streams = {k: get_source_record(st.session_state, k) for k, _ in source_order}
+non_empty_quantum = [len(rec["bitstream"]) for k, rec in stored_streams.items() if k != "prng" and rec is not None and rec.get("bitstream")]
+
+default_cmp_bits = min(non_empty_quantum) if non_empty_quantum else (
+    int(st.session_state["config"]["num_qubits"]) * int(st.session_state["config"]["shots"])
+)
+
+pc1, pc2 = st.columns([1.2, 1.4], vertical_alignment="bottom")
+with pc1:
+    prng_seed = int(
+        st.number_input(
+            "Classical PRNG Seed (Fixed for Reproducibility)",
+            min_value=0,
+            max_value=2_147_483_647,
+            value=int(st.session_state["config"].get("seed") if st.session_state["config"].get("seed") is not None else 42),
+            step=1,
+            key="cmp_prng_seed",
+        )
+    )
+with pc2:
+    gen_prng_clicked = st.button(
+        f"Generate Classical PRNG Baseline ({default_cmp_bits:,} bits)",
+        type="primary",
+        icon=":material/compare:",
+        width="stretch",
+    )
+
+if gen_prng_clicked:
+    prng_rec = run_prng_generation(num_bits=default_cmp_bits, seed=prng_seed)
+    st.session_state["prng_result"] = prng_rec
+    record_history_event(
+        st.session_state,
+        prng_rec["source_label"],
+        len(prng_rec["bitstream"]),
+        f"Equal-size baseline (seed={prng_seed})",
+    )
+    set_flash(
+        st.session_state,
+        "success",
+        f"Generated {len(prng_rec['bitstream']):,}-bit Classical PRNG baseline (seed={prng_seed}) in {prng_rec['elapsed_s']:.4f}s.",
+    )
+    st.rerun()
+
+# Build equal-size comparison across all currently available sources
+available_cmp = {k: rec for k, rec in stored_streams.items() if rec is not None and rec.get("bitstream")}
+if not available_cmp:
+    st.info("Generate bitstreams (or click the button above) to populate the side-by-side comparison table.")
+else:
+    common_len = min(len(rec["bitstream"]) for rec in available_cmp.values())
+    raw_lengths = {label: len(stored_streams[k]["bitstream"]) for k, label in source_order if k in available_cmp}
+    if len(set(raw_lengths.values())) > 1:
+        st.caption(
+            f"Equalized comparison: using the first **{common_len:,} bits** from each available stream "
+            f"(stored lengths: {', '.join(f'{lbl}: {ln:,}' for lbl, ln in raw_lengths.items())})."
+        )
+    else:
+        st.caption(f"Equal sample size: **{common_len:,} bits** per source (α = {alpha:g}).")
+
+    evals_by_key = {}
+    audit_list = []
+    for k, label in source_order:
+        rec = stored_streams[k]
+        if rec is not None and rec.get("bitstream"):
+            ev = evaluate_statistical_tests(label, rec["bitstream"][:common_len], alpha=alpha)
+            evals_by_key[k] = ev
+            audit_list.append(ev["audit_result"])
+
+    def _cell(k: str, fn) -> str:
+        ev = evals_by_key.get(k)
+        return fn(ev) if ev is not None else "Not generated"
+
+    def _fmt_runs(ev: dict) -> str:
+        if ev["runs_z_stat"] is None or ev["runs_p_value"] is None:
+            return "Inconclusive"
+        return f"Z={ev['runs_z_stat']:.3f} (p={format_p_value(ev['runs_p_value'])})"
+
+    metrics_rows = [
+        ("Total bits", lambda ev: f"{ev['length']:,}"),
+        ("Zero percentage", lambda ev: f"{ev['pct_0']:.2f}%"),
+        ("One percentage", lambda ev: f"{ev['pct_1']:.2f}%"),
+        ("Shannon entropy", lambda ev: f"{ev['entropy']:.5f} ({ev['entropy_assessment']})"),
+        ("Chi-square statistic", lambda ev: f"{ev['chi2_stat']:.4f}"),
+        ("Chi-square p-value", lambda ev: format_p_value(ev["chi2_p_value"])),
+        ("Runs test", _fmt_runs),
+        ("Overall status", lambda ev: ev["overall_verdict"]),
+    ]
+    matrix = []
+    for metric_name, formatter in metrics_rows:
+        row = {"Metric": metric_name}
+        for k, label in source_order:
+            row[label] = _cell(k, formatter)
+        matrix.append(row)
+
+    st.dataframe(pd.DataFrame(matrix), hide_index=True, width="stretch")
+
+    if audit_list:
+        cc1, cc2 = st.columns(2)
+        with cc1:
+            st.plotly_chart(make_benchmark_balance_chart(audit_list), width="stretch")
+        with cc2:
+            st.plotly_chart(make_benchmark_entropy_chart(audit_list), width="stretch")
+        st.plotly_chart(make_benchmark_pvalue_chart(audit_list, alpha=alpha), width="stretch")
+
+st.divider()
+
 # Alternating sequence 010101... demonstration
 st.subheader("Why Frequency Balance Alone Fails: Alternating Sequence Demonstration")
 st.write(
-    "A completely deterministic sequence `01010101...` achieves an exact **50% / 50%** bit split, "
-    "Shannon entropy of **1.00000**, and a perfect Chi-Square p-value of **1.0000**—yet it is 100% predictable. "
-    "The **Wald–Wolfowitz Runs Test** immediately catches it because every single bit starts a new run."
+    "A deterministic sequence `01010101...` achieves an exact **50% / 50%** bit split, "
+    "Shannon entropy of **1.00000**, and a Chi-Square p-value of **1.0000**, yet it is completely predictable. "
+    "The **Wald–Wolfowitz Runs Test** immediately detects this periodicity."
 )
 
 alt_len = st.slider("Alternating sequence length (bits)", min_value=20, max_value=4000, value=1000, step=20)

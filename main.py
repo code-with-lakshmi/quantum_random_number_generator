@@ -304,7 +304,7 @@ def run_pipeline(
         f"recommended raw multiplier ≈ {extraction_stats['recommended_raw_multiplier']:.2f}x)"
     )
 
-    res_noisy = audit_bitstream("Raw Noisy QPU Simulation", noisy_bits)
+    res_noisy = audit_bitstream("Raw Noisy Simulator", noisy_bits)
     res_debiased = audit_bitstream("Post-Processed QPU (Von Neumann)", debiased_bits)
 
     all_results = [res_ideal, res_prng, res_noisy, res_debiased]

@@ -13,7 +13,7 @@ from components.session import (
     init_session_state,
     reset_session_state,
 )
-from components.styles import inject_theme, render_brand_sidebar
+from components.styles import inject_theme, render_brand_sidebar, render_footer
 
 st.set_page_config(
     page_title="Quantum Randomness Lab",
@@ -31,6 +31,7 @@ pages = [
     st.Page("pages/03_Statistical_Analysis.py", title="Statistical Analysis", icon=":material/analytics:"),
     st.Page("pages/04_Noise_Simulation.py", title="Noise Simulation", icon=":material/blur_on:"),
     st.Page("pages/05_Von_Neumann_Extractor.py", title="Von Neumann Extraction", icon=":material/filter_alt:"),
+    st.Page("pages/06_Random_Utility.py", title="Random Number Utility", icon=":material/casino:"),
 ]
 
 with st.sidebar:
@@ -72,3 +73,4 @@ with st.sidebar:
     st.button("Reset Session", icon=":material/restart_alt:", width="stretch", on_click=_handle_reset)
 
 nav.run()
+render_footer()

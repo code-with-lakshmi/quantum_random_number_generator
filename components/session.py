@@ -64,13 +64,25 @@ def default_session_state() -> dict[str, Any]:
             "seed": None,
             "p_1_to_0": 0.10,
             "p_0_to_1": 0.00,
-            "use_thermal": False,
+            "use_thermal": True,
             "t1_us": 50.0,
             "t2_us": 70.0,
             "gate_time_ns": 50.0,
         },
         "history": [],              # Recent generation events (most recent last)
         "benchmark_data": None,     # dict populated by Run All Benchmarks
+        "flash_message": None,      # (level, message) preserved across st.rerun()
+        "extracted_cursor": 0,      # Read cursor into extracted bitstream for Integer & Hex generator
+        "rng_output": {
+            "last_int": None,
+            "last_int_range": None,
+            "last_int_bits": 0,
+            "last_int_rejected": 0,
+            "last_hex": None,
+            "last_hex_bytes": 0,
+            "last_hex_bits": 0,
+        },
+        "prng_comparison_cache": None,
         "utility_log": {
             "integers": [],
             "tokens": [],           # Excluded from general exports unless explicitly opted in
@@ -171,7 +183,7 @@ def run_noisy_generation(
     shots: int = 8192,
     p_1_to_0: float = 0.10,
     p_0_to_1: float = 0.00,
-    use_thermal: bool = False,
+    use_thermal: bool = True,
     t1_us: float = 50.0,
     t2_us: float = 70.0,
     gate_time_ns: float = 50.0,
@@ -286,6 +298,81 @@ def run_von_neumann(raw_record: dict[str, Any], raw_source_key: str) -> dict[str
     }
 
 
+def set_flash(state: Any, level: str, message: str) -> None:
+    """Queue a one-shot status banner to display after ``st.rerun()``."""
+    state["flash_message"] = (level, message)
+
+
+def pop_flash(state: Any) -> tuple[str, str] | None:
+    """Consume and return any queued flash message."""
+    msg = state.get("flash_message")
+    if msg is not None:
+        state["flash_message"] = None
+    return msg
+
+
+def assess_shannon_entropy(entropy: float, n_bits: int) -> tuple[str, str]:
+    """Return a qualitative entropy assessment kept separate from hypothesis test verdicts."""
+    if n_bits < MIN_SAMPLE_BITS:
+        return "Inconclusive", f"Sample size ({n_bits} bits) is below {MIN_SAMPLE_BITS} bits."
+    if entropy >= 0.999:
+        return "Very High", "H ≥ 0.999 bits/bit (near-maximal binary balance density)."
+    if entropy >= 0.995:
+        return "High", "0.995 ≤ H < 0.999 bits/bit (minor finite-sample or slight bias deviation)."
+    if entropy >= 0.950:
+        return "Moderate", "0.950 ≤ H < 0.995 bits/bit (noticeable 0/1 frequency imbalance)."
+    return "Low", "H < 0.950 bits/bit (strong bias or single-valued sequence)."
+
+
+def compute_equal_sample_histograms(
+    ideal_rec: dict[str, Any],
+    noisy_rec: dict[str, Any],
+) -> dict[str, Any]:
+    """Build equal-sample-size histograms with identical bins and normalization."""
+    ideal_bs = ideal_rec.get("bitstrings")
+    noisy_bs = noisy_rec.get("bitstrings")
+    ideal_nq = int(ideal_rec.get("config", {}).get("num_qubits", 8))
+    noisy_nq = int(noisy_rec.get("config", {}).get("num_qubits", 8))
+
+    if ideal_bs and noisy_bs and ideal_nq == noisy_nq and ideal_nq <= 8:
+        width = ideal_nq
+        n_common = min(len(ideal_bs), len(noisy_bs))
+        ideal_sub = ideal_bs[:n_common]
+        noisy_sub = noisy_bs[:n_common]
+        ideal_counts = make_chunks_for_byte_hist(ideal_sub, "".join(ideal_sub), width=width)
+        noisy_counts = make_chunks_for_byte_hist(noisy_sub, "".join(noisy_sub), width=width)
+        was_trimmed = len(ideal_bs) != len(noisy_bs)
+    else:
+        width = min(ideal_nq, noisy_nq, 8)
+        n_ideal_chunks = len(ideal_rec["bitstream"]) // width
+        n_noisy_chunks = len(noisy_rec["bitstream"]) // width
+        n_common = min(n_ideal_chunks, n_noisy_chunks)
+        n_bits = n_common * width
+        ideal_counts = make_chunks_for_byte_hist(None, ideal_rec["bitstream"][:n_bits], width=width)
+        noisy_counts = make_chunks_for_byte_hist(None, noisy_rec["bitstream"][:n_bits], width=width)
+        was_trimmed = (n_ideal_chunks != n_noisy_chunks) or (ideal_nq != noisy_nq)
+
+    num_bins = 1 << width
+    if n_common > 0:
+        ideal_max = float(100.0 * ideal_counts.max() / n_common)
+        noisy_max = float(100.0 * noisy_counts.max() / n_common)
+    else:
+        ideal_max = noisy_max = 0.0
+    expected_pct = 100.0 / num_bins
+    y_max = max(ideal_max, noisy_max, expected_pct) * 1.24
+
+    return {
+        "width": width,
+        "num_bins": num_bins,
+        "sample_size": n_common,
+        "total_bits": n_common * width,
+        "was_trimmed": was_trimmed,
+        "ideal_counts": ideal_counts,
+        "noisy_counts": noisy_counts,
+        "y_max": y_max,
+    }
+
+
 def evaluate_statistical_tests(
     source_name: str,
     bitstream: str,
@@ -330,29 +417,15 @@ def evaluate_statistical_tests(
 
     tests: list[dict[str, Any]] = []
 
-    # 1. Shannon Entropy
-    if n < MIN_SAMPLE_BITS:
-        ent_status = "INCONCLUSIVE"
-        ent_note = f"Sample size ({n}) is too small to assess asymptotic entropy density."
-    elif c0 == 0 or c1 == 0:
-        ent_status = "FAIL"
-        ent_note = "Zero entropy: bitstream contains only a single repeated symbol."
-    elif entropy >= 0.999:
-        ent_status = "PASS"
-        ent_note = "Near-maximal binary entropy (~1.000 bit/bit), consistent with balanced frequencies."
-    elif entropy >= 0.995:
-        ent_status = "INCONCLUSIVE"
-        ent_note = "Slightly below 1.000 bit/bit; inspect Chi-Square test and sample size."
-    else:
-        ent_status = "FAIL"
-        ent_note = "Noticeably reduced information density caused by symbol imbalance."
+    # 1. Shannon Entropy (kept strictly separate from hypothesis test PASS/FAIL verdict)
+    ent_assessment, ent_note = assess_shannon_entropy(entropy, n)
     tests.append(
         {
             "name": "Shannon Entropy",
             "statistic_label": "H (bits/bit)",
             "statistic": entropy,
             "p_value": None,
-            "status": ent_status,
+            "status": ent_assessment,
             "explanation": ent_note,
         }
     )
@@ -506,10 +579,37 @@ def evaluate_statistical_tests(
         "runs_z_stat": runs_z if math.isfinite(runs_z) else None,
         "runs_p_value": runs_p_out,
         "alpha": alpha,
+        "entropy_assessment": ent_assessment,
+        "entropy_note": ent_note,
         "overall_verdict": overall,
         "audit_result": audit_obj,
         "byte_stats": byte_stats,
         "tests": tests,
+    }
+
+
+def compute_theoretical_bias_overhead(raw_config: dict[str, Any] | None) -> dict[str, float]:
+    """Compute theoretical Von Neumann retention & overhead from configured readout bias.
+
+    For an ideal Hadamard superposition P(0)=P(1)=0.5 followed by asymmetric
+    readout error probabilities P(0|1) and P(1|0):
+        p0 = 0.5 * (1 - p_0_to_1) + 0.5 * p_1_to_0
+        p1 = 1 - p0
+        retention_per_raw_bit = p0 * p1
+        expected_overhead = 1 / (p0 * p1)
+    """
+    cfg = raw_config or {}
+    p_1_to_0 = float(cfg.get("p_readout_1_to_0", 0.0) or 0.0)
+    p_0_to_1 = float(cfg.get("p_readout_0_to_1", 0.0) or 0.0)
+    p0 = 0.5 * (1.0 - p_0_to_1) + 0.5 * p_1_to_0
+    p1 = 1.0 - p0
+    rate = p0 * p1
+    return {
+        "p0_theoretical": p0,
+        "p1_theoretical": p1,
+        "retention_pct": 100.0 * rate,
+        "expected_overhead": (1.0 / rate) if rate > 0 else float("inf"),
+        "has_readout_bias": (p_1_to_0 > 0.0 or p_0_to_1 > 0.0),
     }
 
 

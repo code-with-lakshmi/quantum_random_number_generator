@@ -8,13 +8,13 @@ An end-to-end **Quantum Random Number Generator (QRNG)**, statistical randomness
 - **Statistical Validation Layer** (`stats_validator.py`): Classical PRNG baseline (`random.random()`), binary Shannon entropy, Pearson Chi-Square uniformity test, Wald–Wolfowitz Runs independence test, and multi-bit bin uniformity test.
 - **Post-Processing & Utility Layer** (`post_processor.py`): Non-overlapping Von Neumann extractor (`01 → 0`, `10 → 1`, discard `00`/`11`), retention/overhead diagnostics, and `QRNGUtility` for strictly uniform bounded integers (rejection sampling) and hex tokens.
 - **CLI Pipeline** (`main.py`): Automated 7-stage batch runner that prints benchmark tables and saves Matplotlib dashboards + JSON logs in `outputs/`.
-- **Interactive Dashboard** (`app.py`, `pages/`, `components/`): Dark navy / electric cyan / quantum purple Streamlit app with Plotly visualizations, persistent `st.session_state`, and 5 focused pages.
+- **Interactive Dashboard** (`app.py`, `pages/`, `components/`): Dark navy / electric cyan / quantum purple Streamlit app with Plotly visualizations, persistent `st.session_state`, and 6 pages.
 
 ## Project Structure
 
 ```text
 Random_Number/
-├── app.py                        # Streamlit entry point (sidebar navigation & session summary)
+├── app.py                        # Streamlit entry point (sidebar navigation, session summary & footer)
 ├── qrng_circuit.py               # 1-qubit & n-qubit Hadamard circuits, ideal & noisy sampling
 ├── stats_validator.py            # PRNG baseline, entropy, Chi-Square, Runs, byte uniformity
 ├── post_processor.py             # Von Neumann extractor & QRNGUtility (rejection sampling)
@@ -24,7 +24,8 @@ Random_Number/
 │   ├── 02_Quantum_Generator.py
 │   ├── 03_Statistical_Analysis.py
 │   ├── 04_Noise_Simulation.py
-│   └── 05_Von_Neumann_Extractor.py
+│   ├── 05_Von_Neumann_Extractor.py
+│   └── 06_Random_Utility.py
 ├── components/
 │   ├── __init__.py
 │   ├── styles.py                 # Dark scientific theme CSS, SVG logo, cards, badges
@@ -68,9 +69,10 @@ Or using the virtual environment directly:
 Dashboard pages:
 1. **Overview** — Landing metrics, 0/1 balance, entropy gauge, test summary, recent events
 2. **Quantum Generator** — Configure qubits/shots/seed, view circuit diagram & chronological shots, download JSON
-3. **Statistical Analysis** — Adjustable `α`, Shannon Entropy, Chi-Square, Runs Test, Byte Uniformity, alternating `0101...` trap demo
-4. **Noise Simulation** — Asymmetric readout error (`P(0|1)`, `P(1|0)`) + optional `T₁/T₂` thermal relaxation channel
-5. **Von Neumann Extraction** — Extraction rules, pair counts, retention rate, before/after audit
+3. **Statistical Analysis** — Adjustable `α`, Shannon Entropy, Chi-Square, Runs Test, Byte Uniformity, Classical vs Quantum comparison table & charts, alternating `0101...` demonstration
+4. **Noise Simulation** — Asymmetric readout error (`P(0|1)`, `P(1|0)`) + `T₁/T₂` thermal relaxation (enabled by default), fair equal-sample histograms
+5. **Von Neumann Extraction** — Extraction rules, pair counts, dynamic theoretical overhead, before/after audit
+6. **Random Number Utility** — Rejection-sampled bounded integers & 64/128/192/256-bit hexadecimal keys strictly from extracted bits
 
 ### Existing CLI Pipeline
 ```bash

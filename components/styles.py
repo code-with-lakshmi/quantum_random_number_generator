@@ -326,6 +326,17 @@ def inject_theme() -> None:
             padding: 0.16rem 0;
         }
 
+        /* Subtle footer */
+        .qlab-footer {
+            margin-top: 2.2rem;
+            padding-top: 0.7rem;
+            border-top: 1px solid rgba(148, 163, 184, 0.14);
+            text-align: center;
+            font-size: 0.76rem;
+            color: #64748b;
+            letter-spacing: 0.01em;
+        }
+
         /* Divider polish */
         hr {
             border-color: rgba(148, 163, 184, 0.15) !important;
@@ -414,6 +425,14 @@ def render_empty_state(title: str, message: str) -> None:
             <p>{html.escape(message)}</p>
         </div>
         """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_footer() -> None:
+    """Render the subtle dark-theme footer at the bottom of the application."""
+    st.markdown(
+        '<div class="qlab-footer">Quantum simulation using Qiskit. No physical quantum hardware is used.</div>',
         unsafe_allow_html=True,
     )
 
