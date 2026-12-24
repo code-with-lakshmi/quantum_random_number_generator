@@ -1,4 +1,4 @@
-"""Statistical randomness validation suite for Project 11: QRNG.
+"""Statistical randomness validation suite for Quantum Randomness Lab.
 
 Implements:
 - Classical PRNG baseline using Python's ``random`` module (Mersenne Twister)

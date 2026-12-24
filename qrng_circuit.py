@@ -1,4 +1,4 @@
-"""Quantum circuit construction and backend execution for Project 11: QRNG.
+"""Quantum circuit construction and backend execution for Quantum Randomness Lab.
 
 Supports:
 - 1-qubit quantum coin-flip circuit (H + Z-basis measurement)

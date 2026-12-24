@@ -1,4 +1,4 @@
-"""Classical debiasing and cryptographic utility API for Project 11: QRNG.
+"""Classical debiasing and cryptographic utility API for Quantum Randomness Lab.
 
 Implements:
 - Von Neumann extractor for restoring exact 50/50 uniformity from biased QPU streams

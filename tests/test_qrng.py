@@ -1,4 +1,4 @@
-"""Unit tests for Project 11: QRNG & Statistical Tester."""
+"""Unit tests for Quantum Randomness Lab core QRNG & statistical tester modules."""
 
 from __future__ import annotations
 

@@ -44,7 +44,7 @@
       "verdict": "PASS"
     },
     {
-      "source_name": "Raw Noisy QPU Simulation",
+      "source_name": "Raw Noisy Simulator",
       "length": 65536,
       "count_0": 36116,
       "count_1": 29420,

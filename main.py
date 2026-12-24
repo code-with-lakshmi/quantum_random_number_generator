@@ -1,4 +1,4 @@
-"""End-to-end pipeline for Project 11: True Quantum Random Number Generator & Statistical Tester.
+"""End-to-end CLI pipeline for Quantum Randomness Lab: QRNG & Statistical Tester.
 
 Runs all 7 sequential build stages from the internship handbook:
 1. Classical PRNG baseline (Python ``random`` module)
@@ -53,7 +53,7 @@ def plot_statistical_audit(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fig, axes = plt.subplots(2, 2, figsize=(13, 9))
     fig.suptitle(
-        "Project 11: Quantum Random Number Generator (QRNG) — Statistical Audit Dashboard",
+        "Quantum Randomness Lab — Statistical Audit Dashboard",
         fontsize=14,
         fontweight="bold",
         y=0.98,
@@ -226,10 +226,10 @@ def run_pipeline(
     seed: int = 42,
     output_dir: Path = Path("outputs"),
 ) -> dict:
-    """Execute the full Project 11 pipeline and save plots & JSON summary."""
+    """Execute the full Quantum Randomness Lab pipeline and save plots & JSON summary."""
     output_dir.mkdir(parents=True, exist_ok=True)
     print("=" * 78)
-    print("PROJECT 11: TRUE QUANTUM RANDOM NUMBER GENERATOR (QRNG) & STATISTICAL TESTER")
+    print("QUANTUM RANDOMNESS LAB: QRNG & STATISTICAL TESTER")
     print("=" * 78)
 
     # Stage 1: Classical PRNG Baseline
@@ -385,7 +385,7 @@ def run_pipeline(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Project 11: True Quantum Random Number Generator (QRNG) & Statistical Tester"
+        description="Quantum Randomness Lab: QRNG & Statistical Tester"
     )
     parser.add_argument("--qubits", type=int, default=8, help="Parallel Hadamard register width (default: 8)")
     parser.add_argument("--ideal-shots", type=int, default=2048, help="Shots for ideal StatevectorSampler (default: 2048)")

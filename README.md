@@ -1,4 +1,4 @@
-# Project 11: Quantum Randomness Lab (QRNG & Statistical Tester)
+# Quantum Randomness Lab (QRNG & Statistical Tester)
 
 An end-to-end **Quantum Random Number Generator (QRNG)**, statistical randomness auditor, hardware noise/debiasing simulator, cryptographic demonstration utility, and interactive **Streamlit** research dashboard built with **Qiskit SDK 2.x**, **Qiskit Aer**, **NumPy**, **SciPy**, **Plotly**, and **Matplotlib**.
 
@@ -88,6 +88,29 @@ Optional CLI flags:
 
 ```bash
 .venv/bin/pytest -v
+```
+
+## Deployment (Linux / Streamlit Community Cloud)
+
+### Entry Point
+- **Main file path:** `app.py`
+- **Recommended Python version:** `3.11` (compatible with `qiskit`, `qiskit-aer`, `numpy`, `scipy`, `matplotlib`, `plotly`, `pandas`, and `streamlit` on Linux `x86_64` / `arm64`).
+- **Credentials:** None required for local simulator execution. Never commit `.env` or `.streamlit/secrets.toml`.
+
+### Streamlit Community Cloud
+1. Push this repository to GitHub (ensure `.venv/`, caches, and secrets are ignored via `.gitignore`).
+2. In Streamlit Community Cloud, click **New app** and select your repository and branch.
+3. Set **Main file path** to `app.py`.
+4. Under **Advanced settings**, choose Python `3.11`.
+5. Click **Deploy** — dependencies install automatically from `requirements.txt`.
+
+### Linux Server / Container
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+streamlit run app.py --server.port 8501 --server.address 0.0.0.0 --server.headless true
 ```
 
 ## Statistical Methodology & Important Caveats
