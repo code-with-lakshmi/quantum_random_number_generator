@@ -2,6 +2,20 @@
 
 An end-to-end **Quantum Random Number Generator (QRNG)**, statistical randomness auditor, hardware noise/debiasing simulator, cryptographic demonstration utility, and interactive **Streamlit** research dashboard built with **Qiskit SDK 2.x**, **Qiskit Aer**, **NumPy**, **SciPy**, **Plotly**, and **Matplotlib**.
 
+## Project Objectives
+
+- Demonstrate quantum-inspired random bit generation using
+  Hadamard gates and measurement.
+- Compare quantum circuit simulation against classical
+  pseudorandom number generation.
+- Evaluate randomness using statistical hypothesis tests.
+- Study the influence of measurement and thermal noise.
+- Investigate bias removal using Von Neumann extraction.
+- Generate bounded integers and hexadecimal tokens
+  using rejection sampling and extracted bitstreams.
+- Provide an interactive research dashboard for
+  reproducible experimentation.
+
 ## Architecture
 
 - **Quantum Circuit & Execution Layer** (`qrng_circuit.py`): 1-qubit and scalable n-qubit parallel `H⊗n` Hadamard circuits, chronological sampling via Qiskit v2 `StatevectorSampler` (`get_bitstrings()`) and `AerSimulator` (`memory=True` / `get_memory()`), asymmetric `ReadoutError` + optional `T₁/T₂` thermal relaxation noise models, and JSON shot-log persistence.
